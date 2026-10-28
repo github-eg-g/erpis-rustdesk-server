@@ -93,7 +93,7 @@ covers:
 `.github/workflows/erpis-watch.yml` runs on GitHub's schedule (free for a public
 repository) and e-mails the repository owner when a run turns red:
 
-- **hourly**: 21115, 21116 and 21117 on `rd.erpyazilim.com` answer from the
+- **hourly**: 21115, 21116 and 21117 on `rd.erpis.net` answer from the
   internet (three tries each, 20 s apart);
 - **weekly**: `cargo audit` against RustSec, failing only on advisories that are
   not in the reviewed baseline `.cargo/audit.toml`; and an issue when upstream

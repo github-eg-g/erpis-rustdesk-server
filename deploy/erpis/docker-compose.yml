@@ -4,7 +4,7 @@
 services:
   hbbs:
     image: erpis-rustdesk-server:${ERPIS_TAG:?set ERPIS_TAG}
-    command: hbbs -k _ -r rd.erpyazilim.com:21117
+    command: hbbs -k _ -r rd.erpis.net:21117
     environment:
       - ERPIS_INITIATOR_CIDRS=10.97.0.0/24
       - ALWAYS_USE_RELAY=Y
