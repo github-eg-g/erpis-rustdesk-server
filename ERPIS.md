@@ -2,7 +2,8 @@
 
 This fork adds one thing to upstream rustdesk-server: only **authorized
 initiators** can start remote sessions through the server. Everything else is
-upstream code, unchanged.
+upstream code, unchanged, apart from one upstream bug fix listed under
+"Upstream fixes carried here".
 
 Upstream RustDesk Server OSS lets anyone who knows the public key use the server
 to start sessions, and the key is public by design: it ships with every client.
@@ -25,6 +26,21 @@ This patch closes that gap without changing the RustDesk client.
 A refused initiator gets an immediate, explicit error (`Erpis: unauthorized
 initiator`). The controlled device receives nothing, and the refusal happens
 before the ID lookup, so it does not reveal whether an ID exists or is online.
+
+## Upstream fixes carried here
+
+- **Relay pairing race (hbbr, `src/relay_server.rs` `make_pair_`, since erpis-v1.4).**
+  Upstream looks up the waiting side of a relay and parks the arriving side
+  under two separate `PEERS` locks. When both sides reach hbbr within
+  microseconds, both miss each other and are parked; the second insert drops
+  the first connection, so the session opens but no data flows (one side sees
+  the connection closed, the other waits up to 30 s; a retry works). The
+  look-up and the park now happen under one lock; the lock is never held across
+  an await. The access gate is unchanged: the second side is still paired only
+  after `take_allowed_uuid`. Found as an intermittent CI failure of
+  `gate_on_only_allowed_initiators_get_sessions`; under stress the original
+  test failed 17 of 210 runs before the fix and 0 after. Regression test:
+  `simultaneous_sides_are_paired` in `tests/erpis_access.rs`.
 
 ## Configuration
 

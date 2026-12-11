@@ -304,6 +304,34 @@ async fn gate_on_only_allowed_initiators_get_sessions() {
     );
 }
 
+// Both sides of an announced relay reaching hbbr at the same moment must be
+// paired; they used to miss each other and both be parked.
+#[tokio::test(flavor = "multi_thread")]
+async fn simultaneous_sides_are_paired() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let s = start(32300, true).await;
+    let console: SocketAddr = format!("127.0.0.1:{}", s.hbbr.port()).parse().unwrap();
+    for i in 0..30 {
+        let uuid = format!("5a5a5a5a-0000-4000-8000-{i:012x}");
+        let mut c = tokio::net::TcpStream::connect(console).await.unwrap();
+        c.write_all(format!("erpis-allow {uuid}").as_bytes()).await.unwrap();
+        let mut buf = [0u8; 8];
+        let n = c.read(&mut buf).await.unwrap();
+        assert_eq!(&buf[..n], b"ok\n");
+        let side = |from: &'static str| {
+            let (to, key, uuid) = (s.hbbr, s.key.clone(), uuid.clone());
+            tokio::spawn(async move {
+                let mut x = tcp(to, from).await;
+                x.send(&relay_request(&uuid, &key, "")).await.unwrap();
+                x
+            })
+        };
+        let (a, b) = (side(TECH), side(DEVICE));
+        let (mut a, mut b) = (a.await.unwrap(), b.await.unwrap());
+        assert_relayed(&mut a, &mut b).await;
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn gate_off_keeps_upstream_behaviour() {
     let s = start(32200, false).await;

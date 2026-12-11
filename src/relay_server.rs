@@ -472,8 +472,14 @@ async fn make_pair_(stream: impl StreamTrait, addr: SocketAddr, key: &str, limit
                     return;
                 }
                 if !rf.uuid.is_empty() {
-                    let mut peer = PEERS.lock().await.remove(&rf.uuid);
+                    // Look for the waiting side and park this one under a single lock:
+                    // with separate lock calls, two sides arriving together could both
+                    // miss each other and both be parked, the second insert dropping
+                    // the first connection, so the relay never pairs.
+                    let mut peers = PEERS.lock().await;
+                    let mut peer = peers.remove(&rf.uuid);
                     if let Some(peer) = peer.as_mut() {
+                        drop(peers);
                         if crate::access_control::relay_gate_enabled()
                             && !crate::access_control::take_allowed_uuid(&rf.uuid).await
                         {
@@ -500,8 +506,9 @@ async fn make_pair_(stream: impl StreamTrait, addr: SocketAddr, key: &str, limit
                         }
                         USAGE.write().await.remove(&id);
                     } else {
+                        peers.insert(rf.uuid.clone(), Box::new(stream));
+                        drop(peers);
                         log::info!("New relay request {} from {}", rf.uuid, addr);
-                        PEERS.lock().await.insert(rf.uuid.clone(), Box::new(stream));
                         sleep(30.).await;
                         PEERS.lock().await.remove(&rf.uuid);
                     }
